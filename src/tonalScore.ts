@@ -193,6 +193,9 @@ export type ScoreForm = {
   formBars?: number[];
   barsPerMeasure?: number;
   excerptTonality?: ExcerptTonality;
+  chorusLength?: number;
+  phraseLength?: number;
+  closingBar?: number;
 };
 
 export type ExcerptTonality = {
@@ -217,7 +220,8 @@ function groupMeasures(beats: BeatsItem[], barsPerMeasure: number) {
 
 export function buildTonalScore(
   beats: BeatsItem[], melody: MelodyItem[], key: string, audioStart?: number,
-  { chorusBars: sourceChorusBars = [], formBars: sourceFormBars, barsPerMeasure = 1, excerptTonality }: ScoreForm = {},
+  { chorusBars: sourceChorusBars = [], formBars: sourceFormBars, barsPerMeasure = 1, excerptTonality,
+    chorusLength: authoredChorusLength, phraseLength: authoredPhraseLength, closingBar }: ScoreForm = {},
 ) {
   const homeTonic = Note.chroma(key.split("-")[0]) ?? 0;
   const transcribed = melody.filter(({ pitch, onset, duration }) =>
@@ -237,8 +241,8 @@ export function buildTonalScore(
   const recordedMeasures = buildMeasures(renderedBeats, origin, recordedEndTime);
   const lastBar = recordedMeasures[recordedMeasures.length - 1]?.sourceNumber ?? 0;
   const formSectionLength = formBars && (formBars.length > 1 ? formBars[1] - formBars[0] : 8);
-  const chorusLength = formSectionLength ? formSectionLength * 4
-    : chorusBars.length > 1 ? chorusBars[1] - chorusBars[0] : 12;
+  const chorusLength = authoredChorusLength ?? (formSectionLength ? formSectionLength * 4
+    : chorusBars.length > 1 ? chorusBars[1] - chorusBars[0] : 12);
   const finalChorusBar = chorusBars[chorusBars.length - 1];
   const lastFullChorusBar = finalChorusBar === undefined ? Math.floor(lastBar / chorusLength) * chorusLength
     : finalChorusBar + chorusLength - 1 <= lastBar ? finalChorusBar + chorusLength - 1 : finalChorusBar - 1;
@@ -257,7 +261,7 @@ export function buildTonalScore(
   const phraseStarts: number[] = [];
   const chorusStarts: number[] = [];
   const formStarts: number[] | undefined = formBars && [];
-  const phraseLength = formSectionLength ? formSectionLength / 2 : chorusLength / 3;
+  const phraseLength = authoredPhraseLength ?? (formSectionLength ? formSectionLength / 2 : chorusLength / 3);
   let phraseStartBar = 1;
   for (const { sourceNumber, start } of measures) {
     const beginsChorus = sourceNumber >= 1 && (annotatedChoruses.size > 0
@@ -270,7 +274,7 @@ export function buildTonalScore(
       phraseStartBar = sourceNumber;
       if (start < lastNoteEnd - origin) formStarts?.push(start);
     }
-    if ((sourceNumber - phraseStartBar) % phraseLength === 0) phraseStarts.push(start);
+    if (sourceNumber !== closingBar && (sourceNumber - phraseStartBar) % phraseLength === 0) phraseStarts.push(start);
   }
   const firstChorus = measures.find(({ sourceNumber }) => sourceNumber === 1)?.start;
   const hasLongPickup = measures.filter(({ sourceNumber }) => sourceNumber < 1).length > 1;

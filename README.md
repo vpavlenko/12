@@ -17,6 +17,10 @@ The Body and Soul catalogue includes every solo joined to composition ID 75 in t
 The Rhythm Changes catalogue uses every solo with `composition_info.template = 'I Got Rhythm'`.
 Both catalogues give each AABA section its own score row.
 
+The A Night in Tunisia and JuJu catalogues include every solo for Weimar
+composition IDs 76 and 291. JuJu's 24-measure choruses use three eight-measure
+rows, preserving the source 3/4 meter and chorus boundaries.
+
 [Recording metadata](data/wjd_recordings.json) and [annotations](public/wjd) come from the
 [Weimar Jazz Database v2.1](https://jazzomat.hfm-weimar.de/download/download.html)
 (SQLite version 2.2, ODbL). Join `solo_info.trackid` to `track_info.trackid`

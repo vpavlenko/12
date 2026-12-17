@@ -254,6 +254,7 @@ def main():
         *read_json(ROOT / "data/wjd_minor_blues.json"),
         *read_json(ROOT / "data/wjd_body_and_soul.json"),
         *read_json(ROOT / "data/wjd_rhythm_changes.json"),
+        *read_json(ROOT / "data/wjd_standards.json"),
     ]
     selected = set(args.solo or (solo["melid"] for solo in corpus))
     if selected - {solo["melid"] for solo in corpus}:

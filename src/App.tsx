@@ -25,7 +25,8 @@ import { readSoloAnnotations, tonicAnnotation, writeSoloAnnotation, type Section
 import { buildTonalScore, type BeatsItem, type MelodyItem, type ScoreForm } from "./tonalScore";
 import {
   annotatedSoloIds, barsPerMeasureBySolo, bluesSolos, bodyAndSoulSoloIds, bodyAndSoulSolos, bodyAndSoulTonality,
-  instrumentName, recordingForSolo, rhythmChangesSoloIds, rhythmChangesSolos, soloKey, solos, type JazzSolo,
+  instrumentName, recordingForSolo, rhythmChangesSoloIds, rhythmChangesSolos, soloKey, solos,
+  standardById, standardCatalogues, type JazzSolo,
 } from "./weimar";
 
 const STYLES = {
@@ -39,11 +40,17 @@ const STYLES = {
 };
 
 const INITIAL_SOLO = 1;
-const FIRST_BODY_AND_SOUL = bluesSolos.length;
-const FIRST_RHYTHM_CHANGES = FIRST_BODY_AND_SOUL + bodyAndSoulSolos.length;
-const CATALOGUE_LABELS = { blues: "12", bodyAndSoul: "Body and Soul", rhythmChanges: "Rhythm Changes" };
-type Catalogue = keyof typeof CATALOGUE_LABELS;
-const CATALOGUES = Object.keys(CATALOGUE_LABELS) as Catalogue[];
+const BLUES = "12";
+const RHYTHM_CHANGES = "Rhythm Changes";
+const bodyAndSoulCatalogue = { label: "Body and Soul", solos: bodyAndSoulSolos };
+const catalogues = [
+  { label: BLUES, solos: bluesSolos },
+  bodyAndSoulCatalogue,
+  { label: RHYTHM_CHANGES, solos: rhythmChangesSolos },
+  ...standardCatalogues,
+].filter(({ solos }) => solos.length > 0);
+const soloIndices = new Map(solos.map(({ melid }, index) => [melid, index]));
+const catalogueBySolo = new Map(catalogues.flatMap(({ label, solos }) => solos.map(({ melid }) => [melid, label] as const)));
 const MAJOR_SIXTH_SEMITONES = 9;
 const MINOR_BLUES_LINK_STYLE = { "--composition-accent": RAWL_COLORS[MAJOR_SIXTH_SEMITONES].background } as CSSProperties;
 
@@ -84,6 +91,10 @@ type SoloData = ScoreForm & {
   beats: BeatsItem[];
 };
 
+// The final short gesture in these transcriptions falls at a new form marker.
+// Keep the closing measure with the preceding row and phrase.
+const standardClosingBars: Partial<Record<number, number>> = { 87: 97, 354: 64, 433: 169 };
+
 async function loadSoloData(melid: number, fileName: string, signal: AbortSignal): Promise<SoloData> {
   if (annotatedSoloIds.has(melid)) {
     const path = `wjd/${melid}.json`;
@@ -99,13 +110,20 @@ async function loadSoloData(melid: number, fileName: string, signal: AbortSignal
         choruses.set(chorus_id, bar);
       }
     }
-    const sections = rhythmChangesSoloIds.has(melid) || bodyAndSoulSoloIds.has(melid)
+    const standard = standardById.get(melid);
+    const closingBar = standardClosingBars[melid];
+    const sections = standard || rhythmChangesSoloIds.has(melid) || bodyAndSoulSoloIds.has(melid)
       ? beats.filter(({ bar, beat, form }) => beat === 1 && form
-        && (/^\*?[ABC]\d+$/.test(form) || (bar > 0 && /^I\d+$/.test(form))))
+        && bar !== closingBar && (/^\*?[ABC]\d+$/.test(form) || (bar > 0 && /^I\d+$/.test(form))))
       : undefined;
-    const formBars = sections?.map(({ bar }) => bar);
+    // The JuJu chorus has three distinct eight-bar harmonic blocks.
+    const formBars = melid === 433 ? sections?.flatMap(({ bar }) => [bar, bar + 8, bar + 16]) : sections?.map(({ bar }) => bar);
+    const chorusLength = standard?.form.match(/\d+/g)?.reduce((sum, length) => sum + Number(length), 0);
     const excerptTonality = bodyAndSoulSoloIds.has(melid) && sections ? bodyAndSoulTonality(melid, sections) : undefined;
-    return { beats, melody: notes, chorusBars: [...choruses.values()], formBars, excerptTonality };
+    return {
+      beats, melody: notes, chorusBars: [...choruses.values()], formBars, excerptTonality,
+      chorusLength, phraseLength: standard ? 4 : undefined, closingBar,
+    };
   }
 
   const [melody, beats] = await Promise.all([
@@ -130,12 +148,8 @@ function useSoloData(melid: number, fileName: string) {
   return loaded?.melid === melid ? loaded : undefined;
 }
 
-const soloIndices = new Map(solos.map(({ melid }, index) => [melid, index]));
 const soloLink = (melid: number) => `#solo-${melid}`;
-function catalogueForSolo(index: number): Catalogue {
-  if (index >= FIRST_RHYTHM_CHANGES) return "rhythmChanges";
-  return index >= FIRST_BODY_AND_SOUL ? "bodyAndSoul" : "blues";
-}
+const catalogueForSolo = (index: number) => catalogueBySolo.get(solos[index].melid) ?? BLUES;
 
 function soloFromLocation() {
   const match = /^#solo-(\d+)$/.exec(window.location.hash);
@@ -152,17 +166,17 @@ function decadeRange(years: number[]) {
   return `${first}..${abbreviated}s`;
 }
 
-function chronologicalEntries(solos: JazzSolo[], startIndex: number, style?: string) {
-  return solos.map((solo, index) => ({
+function chronologicalEntries(solos: JazzSolo[], style?: string) {
+  return solos.map((solo) => ({
     solo,
-    index: index + startIndex,
+    index: soloIndices.get(solo.melid)!,
     year: recordingForSolo(solo.melid)?.recording_year,
   })).filter(({ solo }) => !style || solo.style === style)
     .sort((a, b) => (a.year ?? Number.MAX_SAFE_INTEGER) - (b.year ?? Number.MAX_SAFE_INTEGER));
 }
 
-function groupByPerformer(solos: JazzSolo[], startIndex: number, style?: string) {
-  const entries = chronologicalEntries(solos, startIndex, style);
+function groupByPerformer(solos: JazzSolo[], style?: string) {
+  const entries = chronologicalEntries(solos, style);
   const performers: { performer: string; entries: typeof entries }[] = [];
   for (const entry of entries) {
     const { performer } = entry.solo;
@@ -174,10 +188,13 @@ function groupByPerformer(solos: JazzSolo[], startIndex: number, style?: string)
 }
 
 const compositionGroups = Object.entries(STYLES).map(([style, label]) => ({
-  style, label, ...groupByPerformer(bluesSolos, 0, style),
+  style, label, ...groupByPerformer(bluesSolos, style),
 }));
-const rhythmChangesGroup = groupByPerformer(rhythmChangesSolos, FIRST_RHYTHM_CHANGES);
-const bodyAndSoulEntries = chronologicalEntries(bodyAndSoulSolos, FIRST_BODY_AND_SOUL);
+const rhythmChangesGroup = groupByPerformer(rhythmChangesSolos);
+const singleTuneEntries = new Map([bodyAndSoulCatalogue, ...standardCatalogues]
+  .map(({ label, solos }) => [label, chronologicalEntries(solos)]));
+const initialSolos = new Map(catalogues.map(({ label, solos }) => [label, soloIndices.get(solos[0].melid)!]));
+initialSolos.set(BLUES, INITIAL_SOLO);
 
 function eraForSolo(index: number) {
   return compositionGroups.find(({ style }) => style === solos[index].style) ?? compositionGroups[0];
@@ -187,10 +204,7 @@ function App() {
   const [selectedSolo, setSelectedSolo] = useState(soloFromLocation);
   const [selectedEra, setSelectedEra] = useState(() => eraForSolo(selectedSolo));
   const catalogue = catalogueForSolo(selectedSolo);
-  const lastSolo = useRef({
-    blues: INITIAL_SOLO, bodyAndSoul: FIRST_BODY_AND_SOUL, rhythmChanges: FIRST_RHYTHM_CHANGES,
-    [catalogue]: selectedSolo,
-  });
+  const lastSolo = useRef(new Map(initialSolos).set(catalogue, selectedSolo));
   const [noteHeight, setNoteHeight] = useState<number>(PITCH_STEP);
   const [timeSpacing, setTimeSpacing] = useState(DEFAULT_TIME_SPACING);
   const [annotations, setAnnotations] = useState(readSoloAnnotations);
@@ -242,7 +256,7 @@ function App() {
     if (!window.location.hash) window.history.replaceState(window.history.state, "", soloLink(solos[INITIAL_SOLO].melid));
     const navigate = () => {
       const index = soloFromLocation();
-      lastSolo.current[catalogueForSolo(index)] = index;
+      lastSolo.current.set(catalogueForSolo(index), index);
       setSelectedSolo(index);
       setSelectedEra(eraForSolo(index));
       setTimeSpacing(DEFAULT_TIME_SPACING);
@@ -332,8 +346,8 @@ function App() {
     );
   }
 
-  const inBlues = catalogue === "blues";
-  const group = inBlues ? selectedEra : rhythmChangesGroup;
+  const inBlues = catalogue === BLUES;
+  const group = inBlues ? selectedEra : catalogue === RHYTHM_CHANGES ? rhythmChangesGroup : undefined;
   return (
     <div className="solo-layout">
       <aside className="composition-pane" aria-label="Compositions">
@@ -354,9 +368,9 @@ function App() {
           ))}
         </div>}
         <div className="composition-scroll" id="composition-list" ref={compositionScroll}>
-          {catalogue !== "bodyAndSoul" && group.years && <b>{group.years}</b>}
+          {group?.years && <b>{group.years}</b>}
           <ul className="composition-performers" role="list">
-            {catalogue !== "bodyAndSoul" ? group.performers.map(({ performer, entries }) => (
+            {group ? group.performers.map(({ performer, entries }) => (
               <li key={entries[0].solo.melid} className="composition-performer">
                 <span className="composition-performer-name">{performer}</span>
                 <ul className="composition-solos" role="list">
@@ -367,7 +381,7 @@ function App() {
                   })}
                 </ul>
               </li>
-            )) : bodyAndSoulEntries.map(({ solo, index }) => {
+            )) : singleTuneEntries.get(catalogue)?.map(({ solo, index }) => {
               const variant = solo.titleaddon || (solo.solopart > 1 ? solo.solopart : undefined);
               const label = variant ? `${solo.performer} (${variant})` : solo.performer;
               return soloChoice(solo, index, label);
@@ -375,9 +389,9 @@ function App() {
           </ul>
         </div>
         <nav className="composition-picker" aria-label="Catalogue">
-          {CATALOGUES.map((id) => (
-            <a key={id} href={soloLink(solos[lastSolo.current[id]].melid)} aria-current={catalogue === id ? "true" : undefined}>
-              {CATALOGUE_LABELS[id]}
+          {catalogues.map(({ label }) => (
+            <a key={label} href={soloLink(solos[lastSolo.current.get(label)!].melid)} aria-current={catalogue === label ? "true" : undefined}>
+              {label}
             </a>
           ))}
         </nav>

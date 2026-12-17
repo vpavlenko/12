@@ -347,6 +347,22 @@
       }
     }
   },
+  "87": {
+    "audio": {
+      "path": "audio/87.m4a",
+      "videoId": "VMI7Woj90lU",
+      "videoStart": 183.9435,
+      "videoEnd": 309.1041,
+      "scoreStart": 0.0,
+      "secondsPerScoreSecond": 0.999467
+    },
+    "youtube": {
+      "VMI7Woj90lU": {
+        "scoreZero": 183.9435,
+        "secondsPerScoreSecond": 0.999467
+      }
+    }
+  },
   "94": {
     "audio": {
       "path": "audio/94.m4a",
@@ -1824,6 +1840,22 @@
       }
     }
   },
+  "354": {
+    "audio": {
+      "path": "audio/354.m4a",
+      "videoId": "uIu0QDzwqxs",
+      "videoStart": 223.3331,
+      "videoEnd": 345.2933,
+      "scoreStart": 0.0,
+      "secondsPerScoreSecond": 1.0015751
+    },
+    "youtube": {
+      "uIu0QDzwqxs": {
+        "scoreZero": 223.3331,
+        "secondsPerScoreSecond": 1.0015751
+      }
+    }
+  },
   "355": {
     "audio": {
       "path": "audio/355.m4a",
@@ -2229,6 +2261,22 @@
       "wUAkWhr_8EM": {
         "scoreZero": 163.3767,
         "secondsPerScoreSecond": 1.0000483
+      }
+    }
+  },
+  "433": {
+    "audio": {
+      "path": "audio/433.m4a",
+      "videoId": "15_65pjGSpA",
+      "videoStart": 152.8145,
+      "videoEnd": 328.8619,
+      "scoreStart": 0.0,
+      "secondsPerScoreSecond": 0.9980388
+    },
+    "youtube": {
+      "15_65pjGSpA": {
+        "scoreZero": 152.8145,
+        "secondsPerScoreSecond": 0.9980388
       }
     }
   },

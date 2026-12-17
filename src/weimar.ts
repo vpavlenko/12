@@ -2,6 +2,7 @@ import majorBlues from "../data/wjd_maj_blues.json";
 import minorBlues from "../data/wjd_minor_blues.json";
 import bodyAndSoul from "../data/wjd_body_and_soul.json";
 import rhythmChanges from "../data/wjd_rhythm_changes.json";
+import standards from "../data/wjd_standards.json";
 import measureGroups from "../data/measure_groups.json";
 import recordingData from "../data/wjd_recordings.json";
 import type { ExcerptTonality } from "./tonalScore";
@@ -10,10 +11,18 @@ export type JazzSolo = typeof majorBlues[number];
 export const bluesSolos: JazzSolo[] = [...majorBlues, ...minorBlues].sort((a, b) => a.melid - b.melid);
 export const bodyAndSoulSolos: JazzSolo[] = bodyAndSoul;
 export const rhythmChangesSolos: JazzSolo[] = rhythmChanges;
-export const solos = [...bluesSolos, ...bodyAndSoulSolos, ...rhythmChangesSolos];
+const standardSolos: JazzSolo[] = standards;
+const standardTitles = ["A Night in Tunisia", "JuJu"];
+export const standardCatalogues = standardTitles.map((label) => ({
+  label,
+  solos: standardSolos.filter(({ title }) => title.toLowerCase() === label.toLowerCase()),
+}));
+export const solos = [...bluesSolos, ...bodyAndSoulSolos, ...rhythmChangesSolos, ...standardSolos];
 export const bodyAndSoulSoloIds = new Set(bodyAndSoulSolos.map(({ melid }) => melid));
 export const rhythmChangesSoloIds = new Set(rhythmChangesSolos.map(({ melid }) => melid));
-export const annotatedSoloIds = new Set([...minorBlues, ...bodyAndSoulSolos, ...rhythmChangesSolos].map(({ melid }) => melid));
+export const standardById = new Map(standardSolos.map((solo) => [solo.melid, solo]));
+export const annotatedSoloIds = new Set([...minorBlues, ...bodyAndSoulSolos, ...rhythmChangesSolos, ...standardSolos]
+  .map(({ melid }) => melid));
 export const barsPerMeasureBySolo: Partial<Record<number, number>> = measureGroups;
 
 // Source event IDs for pickups into either half of the bridge and the return to A.
