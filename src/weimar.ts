@@ -63,12 +63,14 @@ const relativeMinorPassages: Partial<Record<number, (number | RelativeMinorPassa
   398: [6, 14, 30, { bar: 46, returnMeasureBar: 47 }], // The cadenza resolves inside the final bar.
 };
 
-export function bodyAndSoulTonality(melid: number, sections: { bar: number; form: string | null }[]): ExcerptTonality {
-  const bridge = /^\*?B\d+$/;
+type FormStart = { bar: number; form: string | null };
+const bridgeForm = /^\*?B\d+$/;
+
+function bodyAndSoulTonality(melid: number, sections: FormStart[]): ExcerptTonality {
   const barsPerMeasure = barsPerMeasureBySolo[melid] ?? 1;
   const pickups = modulationPickups[melid];
   const modulations: ExcerptTonality["modulations"] = sections.flatMap(({ bar, form }) => {
-    if (!bridge.test(form ?? "")) return [];
+    if (!bridgeForm.test(form ?? "")) return [];
     const midpointBar = bar + 4 * barsPerMeasure;
     const returnBar = bar + 8 * barsPerMeasure;
     return [
@@ -93,8 +95,23 @@ export function bodyAndSoulTonality(melid: number, sections: { bar: number; form
   }
   return {
     // An excerpt starting with B can include its ii–V pickup.
-    openingOffset: bridge.test(sections[0]?.form ?? "") ? 1 : 0,
+    openingOffset: bridgeForm.test(sections[0]?.form ?? "") ? 1 : 0,
     modulations: modulations.sort((a, b) => a.bar - b.bar || (a.beat ?? 1) - (b.beat ?? 1)),
+  };
+}
+
+export function excerptTonalityForSolo(melid: number, sections: FormStart[]): ExcerptTonality | undefined {
+  if (bodyAndSoulSoloIds.has(melid)) return bodyAndSoulTonality(melid, sections);
+  // Weimar composition 76 is A Night in Tunisia.
+  if (standardById.get(melid)?.compid !== 76) return;
+
+  return {
+    openingOffset: 0,
+    modulations: sections.flatMap(({ bar, form }) => bridgeForm.test(form ?? "") ? [
+      { bar, offset: 5 },          // Aø–D7 leads to G minor.
+      { bar: bar + 4, offset: 3 }, // The second phrase leads to F major.
+      { bar: bar + 7, offset: 0 }, // Eø–A7 returns to D minor before A3.
+    ] : []),
   };
 }
 

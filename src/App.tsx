@@ -24,7 +24,7 @@ import { isRhythmGrouping } from "./scoreRhythm";
 import { readSoloAnnotations, tonicAnnotation, writeSoloAnnotation, type SectionGroup, type SoloAnnotation } from "./soloAnnotations";
 import { buildTonalScore, type BeatsItem, type MelodyItem, type ScoreForm } from "./tonalScore";
 import {
-  annotatedSoloIds, barsPerMeasureBySolo, bluesSolos, bodyAndSoulSoloIds, bodyAndSoulSolos, bodyAndSoulTonality,
+  annotatedSoloIds, barsPerMeasureBySolo, bluesSolos, bodyAndSoulSoloIds, bodyAndSoulSolos, excerptTonalityForSolo,
   instrumentName, recordingForSolo, rhythmChangesSoloIds, rhythmChangesSolos, soloKey, solos,
   standardById, standardCatalogues, type JazzSolo,
 } from "./weimar";
@@ -119,7 +119,7 @@ async function loadSoloData(melid: number, fileName: string, signal: AbortSignal
     // The JuJu chorus has three distinct eight-bar harmonic blocks.
     const formBars = melid === 433 ? sections?.flatMap(({ bar }) => [bar, bar + 8, bar + 16]) : sections?.map(({ bar }) => bar);
     const chorusLength = standard?.form.match(/\d+/g)?.reduce((sum, length) => sum + Number(length), 0);
-    const excerptTonality = bodyAndSoulSoloIds.has(melid) && sections ? bodyAndSoulTonality(melid, sections) : undefined;
+    const excerptTonality = sections && excerptTonalityForSolo(melid, sections);
     return {
       beats, melody: notes, chorusBars: [...choruses.values()], formBars, excerptTonality,
       chorusLength, phraseLength: standard ? 4 : undefined, closingBar,
